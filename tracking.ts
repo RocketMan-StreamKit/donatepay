@@ -10,6 +10,7 @@ import {
   scheduleDonatePayReconnect,
 } from './reconnect';
 import { notifyConnectionStatus } from './status-notify';
+import { STATUS_REASONS } from './status-reason';
 
 let starting = false;
 let centrifugoClient: DonatePayCentrifugoClient | null = null;
@@ -24,7 +25,7 @@ const reportAuthFailure = (message: string) => {
   centrifugoClient?.stop();
   centrifugoClient = null;
   DonatePayApi.clearUserCache();
-  status.Update({ current: 'error' });
+  status.Update({ current: 'error', message: STATUS_REASONS.keyRejected });
   notifyConnectionStatus('error');
   console.error(`[DonatePay] Auth failed: ${message}`);
 };
@@ -34,7 +35,7 @@ const reportAuthFailure = (message: string) => {
  * @param message Error details logged to the console.
  */
 const reportRecoverableFailure = (message: string) => {
-  status.Update({ current: 'error' });
+  status.Update({ current: 'error', message: STATUS_REASONS.connectFailed });
   notifyConnectionStatus('error');
   console.error(`[DonatePay] ${message}`);
   scheduleDonatePayReconnect();
@@ -102,8 +103,9 @@ export const startDonatePayTracking = async () => {
     );
   } catch (error) {
     console.error('DonatePay tracking failed to start:', error);
+    centrifugoClient?.stop();
+    centrifugoClient = null;
     reportRecoverableFailure('DonatePay tracking failed to start');
-    stopDonatePayTracking({ notify: false });
   } finally {
     starting = false;
   }
@@ -114,7 +116,12 @@ export const stopDonatePayTracking = (options?: { notify?: boolean }) => {
   centrifugoClient?.stop();
   centrifugoClient = null;
   DonatePayApi.clearUserCache();
-  status.Update({ current: 'offline' });
+  status.Update({
+    current: 'offline',
+    message: DonatePayApi.accessToken
+      ? undefined
+      : STATUS_REASONS.notConfigured,
+  });
   if (options?.notify !== false) {
     notifyConnectionStatus('offline');
   }

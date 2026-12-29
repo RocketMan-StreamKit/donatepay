@@ -1,12 +1,9 @@
 import { DonatePayApi } from './api';
 import { API_KEY_PAGE_URL } from './constants';
-import {
-  reconnectDonatePayTracking,
-  stopDonatePayTracking,
-} from './tracking';
+import { reconnectDonatePayTracking, stopDonatePayTracking } from './tracking';
 
 /** Last access token applied to the live DonatePay connection. */
-let appliedAccessToken: string | null = null;
+let appliedAccessToken: string | null | undefined;
 
 const DONATEPAY_CONFIG_SCHEMA = [
   {
@@ -70,13 +67,14 @@ export const syncAccessTokenFromParams = async () => {
     return;
   }
 
+  const isFirstSync = appliedAccessToken === undefined;
   appliedAccessToken = accessToken;
   DonatePayApi.accessToken = accessToken;
 
   if (accessToken) {
     void reconnectDonatePayTracking();
   } else {
-    stopDonatePayTracking();
+    stopDonatePayTracking({ notify: !isFirstSync });
   }
 };
 
